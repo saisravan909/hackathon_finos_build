@@ -1,0 +1,24 @@
+{
+  "name": "@workspace/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:migrate": "tsx ./src/migrate-db.ts",
+    "db:verify": "tsx ./src/migrate-db.ts --verify-only",
+    "test": "tsx --test src/*.test.ts",
+    "hello": "tsx ./src/hello.ts",
+    "lint": "tsx ./src/lint.ts",
+    "seed:open-finance": "tsx ./src/seed-open-finance.ts",
+    "smoke": "tsx ./src/smoke.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@workspace/db": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:"
+  }
+}

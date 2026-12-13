@@ -1,0 +1,2 @@
+ALTER TYPE "notification_type" ADD VALUE IF NOT EXISTS 'SCHEDULE_UPDATED';--> statement-breakpoint
+ALTER TYPE "notification_type" ADD VALUE IF NOT EXISTS 'ANNOUNCEMENT_PUBLISHED';

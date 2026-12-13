@@ -1,0 +1,4537 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Public read API for the Open Finance Build Lab event platform
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: public
+    description: Public event content
+  - name: judging
+    description: Judge workspace and scoring
+  - name: admin-judging
+    description: Organizer judging controls
+  - name: event-operations
+    description: Organizer event operations
+  - name: notifications
+    description: Authenticated in-application notifications
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /public/home:
+    get:
+      operationId: getPublicHome
+      tags: [public]
+      summary: Get the public home page content
+      responses:
+        "200":
+          description: Public home page content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicHome"
+  /public/event:
+    get:
+      operationId: getPublicEvent
+      tags: [public]
+      summary: Get the current public event configuration
+      responses:
+        "200":
+          description: Public event configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicEvent"
+  /public/tracks:
+    get:
+      operationId: listPublicTracks
+      tags: [public]
+      summary: List public challenge tracks
+      responses:
+        "200":
+          description: Public challenge tracks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicTrack"
+  /public/challenges:
+    get:
+      operationId: listPublicChallenges
+      tags: [public]
+      summary: List and filter public challenges
+      parameters:
+        - name: track
+          in: query
+          schema:
+            type: string
+        - name: difficulty
+          in: query
+          schema:
+            type: string
+        - name: skills
+          in: query
+          description: Comma-separated skill filters
+          schema:
+            type: string
+        - name: technology
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public challenge summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicChallengeSummary"
+  /public/challenges/{slug}:
+    get:
+      operationId: getPublicChallenge
+      tags: [public]
+      summary: Get a public challenge by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public challenge detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicChallenge"
+        "404":
+          description: Challenge not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /public/resources:
+    get:
+      operationId: listPublicResources
+      tags: [public]
+      summary: List public resources
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: track
+          in: query
+          schema:
+            type: string
+        - name: featured
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Public resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicResource"
+  /public/schedule:
+    get:
+      operationId: listPublicSchedule
+      tags: [public]
+      summary: List public schedule items
+      responses:
+        "200":
+          description: Public schedule
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicScheduleItem"
+  /public/announcements:
+    get:
+      operationId: listPublicAnnouncements
+      tags: [public]
+      summary: List currently visible event announcements
+      responses:
+        "200":
+          description: Published, scheduled announcements that are currently visible
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicAnnouncement"
+  /public/teams:
+    get:
+      operationId: listPublicTeams
+      tags: [public]
+      summary: List public teams
+      parameters:
+        - $ref: "#/components/parameters/TeamTrack"
+        - $ref: "#/components/parameters/TeamChallenge"
+        - $ref: "#/components/parameters/TeamSkill"
+        - $ref: "#/components/parameters/TeamSpaceAvailable"
+        - $ref: "#/components/parameters/TeamParticipationMode"
+        - $ref: "#/components/parameters/TeamTimezone"
+      responses:
+        "200":
+          description: Public teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicTeam"
+  /public/projects/{id}:
+    get:
+      operationId: getPublicProject
+      tags: [public]
+      summary: Get a public project detail page
+      parameters:
+        - $ref: "#/components/parameters/SubmissionId"
+      responses:
+        "200":
+          description: Public project detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProjectDetail"
+        "404":
+          description: Project not found or not public
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /me/submission:
+    get:
+      operationId: getMySubmission
+      tags: [submissions]
+      summary: Get the authenticated user's team's primary submission
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Team submission and deadline state
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/Submission"
+                  - type: "null"
+    put:
+      operationId: saveMySubmission
+      tags: [submissions]
+      summary: Save the authenticated user's team's submission draft
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionInput"
+      responses:
+        "200":
+          description: Saved submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+  /me/submission/validate:
+    post:
+      operationId: validateMySubmission
+      tags: [submissions]
+      summary: Run automated submission checks
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+  /me/submission/submit:
+    post:
+      operationId: submitMySubmission
+      tags: [submissions]
+      summary: Submit the team's primary submission
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Submitted project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+  /me/submission/withdraw:
+    post:
+      operationId: withdrawMySubmission
+      tags: [submissions]
+      summary: Withdraw the team's submission before the lock
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Withdrawn submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+  /admin/submissions:
+    get:
+      operationId: listAdminSubmissions
+      tags: [admin, submissions]
+      summary: List team submissions for organizers
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Team submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminSubmission"
+  /admin/submissions/{id}/unlock:
+    post:
+      operationId: unlockAdminSubmission
+      tags: [admin, submissions]
+      summary: Unlock a submission with an audit reason
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/SubmissionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnlockSubmissionInput"
+      responses:
+        "200":
+          description: Unlocked submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSubmission"
+  /admin/submission-deadline:
+    get:
+      operationId: getAdminSubmissionDeadline
+      tags: [admin, submissions]
+      summary: Get submission deadline configuration
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Submission deadline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionDeadline"
+    put:
+      operationId: updateAdminSubmissionDeadline
+      tags: [admin, submissions]
+      summary: Configure the submission deadline
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionDeadlineInput"
+      responses:
+        "200":
+          description: Updated submission deadline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionDeadline"
+  /admin/submission-extensions:
+    get:
+      operationId: listAdminSubmissionExtensions
+      tags: [admin, submissions]
+      summary: List emergency submission extensions
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Emergency extensions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubmissionExtension"
+    post:
+      operationId: createAdminSubmissionExtension
+      tags: [admin, submissions]
+      summary: Grant an emergency submission extension
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionExtensionInput"
+      responses:
+        "201":
+          description: Emergency extension
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionExtension"
+  /admin/validation-failures:
+    get:
+      operationId: listAdminValidationFailures
+      tags: [admin, submissions]
+      summary: List actionable automated validation failures
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Validation failures
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminValidationFailure"
+  /judge/profile:
+    get:
+      operationId: getJudgeProfile
+      tags: [judging]
+      summary: Get the authenticated judge profile
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Judge profile
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/JudgeProfile"
+                  - type: "null"
+    put:
+      operationId: saveJudgeProfile
+      tags: [judging]
+      summary: Save the authenticated judge profile and conflict declaration
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JudgeProfileInput"
+      responses:
+        "200":
+          description: Saved judge profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeProfile"
+  /judge/dashboard:
+    get:
+      operationId: getJudgeDashboard
+      tags: [judging]
+      summary: Get the authenticated judge dashboard
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Judge assignments and progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeDashboard"
+  /judge/assignments/{id}:
+    get:
+      operationId: getJudgeAssignment
+      tags: [judging]
+      summary: Get one assigned project without peer scores
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingAssignmentId"
+      responses:
+        "200":
+          description: Judge assignment detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeAssignment"
+  /judge/assignments/{id}/conflict:
+    post:
+      operationId: declareJudgeConflict
+      tags: [judging]
+      summary: Declare a conflict for an assignment
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingAssignmentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConflictDeclarationInput"
+      responses:
+        "200":
+          description: Conflict-marked assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeAssignment"
+  /judge/assignments/{id}/score:
+    put:
+      operationId: saveJudgeScore
+      tags: [judging]
+      summary: Save the authenticated judge's score draft
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingAssignmentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JudgeScoreInput"
+      responses:
+        "200":
+          description: Saved score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeScore"
+  /judge/assignments/{id}/submit:
+    post:
+      operationId: submitJudgeScore
+      tags: [judging]
+      summary: Submit and lock the authenticated judge's score
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingAssignmentId"
+      responses:
+        "200":
+          description: Submitted score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeScore"
+  /admin/judging/config:
+    get:
+      operationId: getAdminJudgingConfig
+      tags: [admin-judging]
+      summary: Get judging policy
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Judging policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgingConfig"
+    put:
+      operationId: updateAdminJudgingConfig
+      tags: [admin-judging]
+      summary: Configure judge target and outlier threshold
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JudgingConfigInput"
+      responses:
+        "200":
+          description: Updated judging policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgingConfig"
+  /admin/judging/judges:
+    get:
+      operationId: listAdminJudges
+      tags: [admin-judging]
+      summary: List event judges
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Judge profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JudgeProfile"
+    post:
+      operationId: createAdminJudge
+      tags: [admin-judging]
+      summary: Create or activate a judge profile
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminJudgeInput"
+      responses:
+        "201":
+          description: Created judge profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeProfile"
+  /admin/judging/judges/{id}:
+    patch:
+      operationId: updateAdminJudge
+      tags: [admin-judging]
+      summary: Update a judge profile
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgeProfileId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminJudgeInput"
+      responses:
+        "200":
+          description: Updated judge profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeProfile"
+  /admin/judging/assignments/generate:
+    post:
+      operationId: generateAdminJudgingAssignments
+      tags: [admin-judging]
+      summary: Generate a reviewable assignment proposal
+      security:
+        - clerkSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateAssignmentsInput"
+      responses:
+        "201":
+          description: Draft assignment plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentPlan"
+  /admin/judging/assignments:
+    post:
+      operationId: createAdminJudgingAssignment
+      tags: [admin-judging]
+      summary: Add an assignment to a draft plan with optional conflict override
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJudgingAssignmentInput"
+      responses:
+        "201":
+          description: Created assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentSuggestion"
+  /admin/judging/assignments/plans:
+    get:
+      operationId: listAdminJudgingPlans
+      tags: [admin-judging]
+      summary: List assignment plans
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Assignment plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssignmentPlan"
+  /admin/judging/assignments/plans/{id}:
+    get:
+      operationId: getAdminJudgingPlan
+      tags: [admin-judging]
+      summary: Review one assignment plan
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingPlanId"
+      responses:
+        "200":
+          description: Assignment plan detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentPlan"
+  /admin/judging/assignments/plans/{id}/publish:
+    post:
+      operationId: publishAdminJudgingPlan
+      tags: [admin-judging]
+      summary: Approve and publish an assignment plan
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingPlanId"
+      responses:
+        "200":
+          description: Published assignment plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentPlan"
+  /admin/judging/progress:
+    get:
+      operationId: getAdminJudgingProgress
+      tags: [admin-judging]
+      summary: Get judging progress
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Judging progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgingProgress"
+  /admin/judging/analysis:
+    get:
+      operationId: getAdminJudgingAnalysis
+      tags: [admin-judging]
+      summary: Get score analysis without changing raw scores
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Score analysis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScoreAnalysis"
+  /admin/judging/scores/{id}/reopen:
+    post:
+      operationId: reopenAdminJudgeScore
+      tags: [admin-judging]
+      summary: Reopen a submitted score with an audit reason
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingScoreId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReopenScoreInput"
+      responses:
+        "200":
+          description: Reopened score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgeScore"
+  /admin/judging/finalists:
+    get:
+      operationId: listAdminFinalists
+      tags: [admin-judging]
+      summary: List finalist review states
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Finalist review states
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FinalistReview"
+  /admin/judging/finalists/{id}:
+    put:
+      operationId: updateAdminFinalist
+      tags: [admin-judging]
+      summary: Update finalist state and organizer checklist
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/SubmissionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinalistReviewInput"
+      responses:
+        "200":
+          description: Updated finalist review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinalistReview"
+  /admin/judging/awards:
+    get:
+      operationId: listAdminJudgingAwards
+      tags: [admin-judging]
+      summary: List track awards
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Awards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JudgingAward"
+    post:
+      operationId: createAdminJudgingAward
+      tags: [admin-judging]
+      summary: Create a track award draft
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JudgingAwardInput"
+      responses:
+        "201":
+          description: Award draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgingAward"
+  /admin/judging/awards/{id}/confirm:
+    post:
+      operationId: confirmAdminJudgingAward
+      tags: [admin-judging]
+      summary: Confirm a track award after finalist checks
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JudgingAwardId"
+      responses:
+        "200":
+          description: Confirmed award
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgingAward"
+  /me/challenge-proposals:
+    get:
+      operationId: listMyChallengeProposals
+      tags: [challenge-proposals]
+      summary: List the authenticated user's challenge proposals
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Challenge proposals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChallengeProposal"
+    post:
+      operationId: createChallengeProposal
+      tags: [challenge-proposals]
+      summary: Create a challenge proposal draft
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChallengeProposalInput"
+      responses:
+        "201":
+          description: Created proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallengeProposal"
+  /me/challenge-proposals/{id}:
+    patch:
+      operationId: updateMyChallengeProposal
+      tags: [challenge-proposals]
+      summary: Update an owned challenge proposal
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProposalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChallengeProposalInput"
+      responses:
+        "200":
+          description: Updated proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallengeProposal"
+    post:
+      operationId: submitMyChallengeProposal
+      tags: [challenge-proposals]
+      summary: Submit an owned challenge proposal for review
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProposalId"
+      responses:
+        "200":
+          description: Submitted proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallengeProposal"
+  /me/team:
+    get:
+      operationId: getMyTeam
+      tags: [teams]
+      summary: Get the authenticated user's active team
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Active team or null
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/Team"
+                  - type: "null"
+  /teams:
+    get:
+      operationId: listTeams
+      tags: [teams]
+      summary: Find teams
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/TeamTrack"
+        - $ref: "#/components/parameters/TeamChallenge"
+        - $ref: "#/components/parameters/TeamSkill"
+        - $ref: "#/components/parameters/TeamSpaceAvailable"
+        - $ref: "#/components/parameters/TeamParticipationMode"
+        - $ref: "#/components/parameters/TeamTimezone"
+      responses:
+        "200":
+          description: Teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicTeam"
+    post:
+      operationId: createTeam
+      tags: [teams]
+      summary: Create a team with the authenticated user as captain
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamInput"
+      responses:
+        "201":
+          description: Created team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+  /teams/{id}:
+    patch:
+      operationId: updateTeam
+      tags: [teams]
+      summary: Update a team as its captain
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamInput"
+      responses:
+        "200":
+          description: Updated team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+  /teams/{id}/join:
+    post:
+      operationId: joinTeam
+      tags: [teams]
+      summary: Join an open team or request to join a restricted team
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinTeamInput"
+      responses:
+        "200":
+          description: Joined team or created join request
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Team"
+                  - $ref: "#/components/schemas/TeamJoinRequest"
+  /teams/{id}/leave:
+    post:
+      operationId: leaveTeam
+      tags: [teams]
+      summary: Leave a team
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+      responses:
+        "204":
+          description: Left team
+  /teams/{id}/captain:
+    patch:
+      operationId: transferTeamCaptain
+      tags: [teams]
+      summary: Transfer captain authorization to an active team member
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferCaptainInput"
+      responses:
+        "200":
+          description: Updated team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+  /teams/{id}/join-requests/{requestId}:
+    patch:
+      operationId: reviewTeamJoinRequest
+      tags: [teams]
+      summary: Accept or reject a team join request as captain
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+        - $ref: "#/components/parameters/JoinRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewJoinRequestInput"
+      responses:
+        "200":
+          description: Reviewed join request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamJoinRequest"
+  /admin/challenge-proposals:
+    get:
+      operationId: listAdminChallengeProposals
+      tags: [admin]
+      summary: List challenge proposals for review
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Challenge proposals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminChallengeProposal"
+  /admin/challenge-proposals/{id}/review:
+    patch:
+      operationId: reviewChallengeProposal
+      tags: [admin]
+      summary: Score and review a challenge proposal
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProposalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChallengeProposalReviewInput"
+      responses:
+        "200":
+          description: Reviewed proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChallengeProposal"
+  /admin/challenge-proposals/{id}/publish:
+    post:
+      operationId: publishChallengeProposal
+      tags: [admin]
+      summary: Explicitly publish an approved challenge proposal
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProposalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishChallengeInput"
+      responses:
+        "200":
+          description: Published challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChallengeProposal"
+  /admin/teams:
+    get:
+      operationId: listAdminTeams
+      tags: [admin]
+      summary: List teams for organizers
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Team"
+  /admin/mentors:
+    get:
+      operationId: listAdminMentors
+      tags: [admin]
+      summary: List mentor profiles for organizers
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Mentor profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminMentor"
+    post:
+      operationId: createMentorProfile
+      tags: [admin]
+      summary: Create a mentor profile
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorProfileInput"
+      responses:
+        "201":
+          description: Mentor profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMentor"
+  /admin/mentors/{id}:
+    patch:
+      operationId: updateMentorProfile
+      tags: [admin]
+      summary: Update a mentor profile
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/MentorProfileId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorProfileInput"
+      responses:
+        "200":
+          description: Updated mentor profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMentor"
+  /admin/mentor-requests:
+    get:
+      operationId: listAdminMentorRequests
+      tags: [admin]
+      summary: List mentor requests for organizers
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Mentor requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MentorRequest"
+  /admin/mentor-requests/{id}/assignment:
+    patch:
+      operationId: assignMentorRequest
+      tags: [admin]
+      summary: Assign or reassign a mentor request
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/MentorRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorAssignmentInput"
+      responses:
+        "200":
+          description: Assigned mentor request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MentorRequest"
+  /admin/mentor-requests/{id}/status:
+    patch:
+      operationId: updateMentorRequestStatus
+      tags: [admin]
+      summary: Update a mentor request status
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/MentorRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorStatusUpdateInput"
+      responses:
+        "200":
+          description: Updated mentor request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MentorRequest"
+  /admin/resources:
+    get:
+      operationId: listAdminResources
+      tags: [admin]
+      summary: List resources for organizers
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminResource"
+    post:
+      operationId: createResource
+      tags: [admin]
+      summary: Create a resource
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceInput"
+      responses:
+        "201":
+          description: Resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminResource"
+  /admin/resources/{id}:
+    patch:
+      operationId: updateResource
+      tags: [admin]
+      summary: Update or archive a resource
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceInput"
+      responses:
+        "200":
+          description: Updated resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminResource"
+  /admin/resources/{id}/archive:
+    patch:
+      operationId: archiveResource
+      tags: [admin]
+      summary: Archive or restore a resource
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceArchiveInput"
+      responses:
+        "200":
+          description: Archived or restored resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminResource"
+  /admin/onboarding:
+    get:
+      operationId: listOnboardingItems
+      tags: [admin]
+      summary: List onboarding checklist configuration
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Onboarding checklist items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OnboardingChecklistItem"
+    post:
+      operationId: createOnboardingItem
+      tags: [admin]
+      summary: Create an onboarding checklist item
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingItemInput"
+      responses:
+        "201":
+          description: Onboarding item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingChecklistItem"
+  /admin/onboarding/{id}:
+    patch:
+      operationId: updateOnboardingItem
+      tags: [admin]
+      summary: Update an onboarding checklist item
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingItemInput"
+      responses:
+        "200":
+          description: Updated onboarding item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingChecklistItem"
+  /public/mentors:
+    get:
+      operationId: listPublicMentors
+      tags: [public]
+      summary: List public mentor profiles
+      responses:
+        "200":
+          description: Public mentors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicMentor"
+  /me/mentor-requests:
+    get:
+      operationId: listMyMentorRequests
+      tags: [mentoring]
+      summary: List the authenticated participant's mentor requests
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Mentor requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MentorRequest"
+    post:
+      operationId: createMentorRequest
+      tags: [mentoring]
+      summary: Ask for mentor help
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorRequestInput"
+      responses:
+        "201":
+          description: Created mentor request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MentorRequest"
+  /me/mentor-requests/{id}:
+    patch:
+      operationId: updateMyMentorRequest
+      tags: [mentoring]
+      summary: Cancel an owned mentor request
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/MentorRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorRequestParticipantUpdate"
+      responses:
+        "200":
+          description: Updated mentor request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MentorRequest"
+  /mentor/profile:
+    get:
+      operationId: getMyMentorProfile
+      tags: [mentoring]
+      summary: Get the authenticated mentor profile
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Mentor profile
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/AdminMentor"
+                  - type: "null"
+    patch:
+      operationId: updateMyMentorProfile
+      tags: [mentoring]
+      summary: Update the authenticated mentor profile
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorProfileInput"
+      responses:
+        "200":
+          description: Updated mentor profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMentor"
+  /mentor/dashboard:
+    get:
+      operationId: getMentorDashboard
+      tags: [mentoring]
+      summary: Get assigned and permitted mentor requests
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Mentor dashboard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MentorDashboard"
+  /mentor/requests/{id}/status:
+    patch:
+      operationId: updateMyMentorRequestStatus
+      tags: [mentoring]
+      summary: Update the status of an assigned mentor request
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/MentorRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MentorStatusUpdateInput"
+      responses:
+        "200":
+          description: Updated mentor request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MentorRequest"
+  /me/onboarding:
+    get:
+      operationId: getMyOnboarding
+      tags: [onboarding]
+      summary: Get the participant pre-event checklist
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Onboarding checklist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingChecklist"
+  /me/onboarding/{itemId}:
+    patch:
+      operationId: updateMyOnboardingItem
+      tags: [onboarding]
+      summary: Mark a checklist item complete or incomplete
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/OnboardingItemId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingItemUpdate"
+      responses:
+        "200":
+          description: Updated onboarding checklist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingChecklist"
+  /public/projects:
+    get:
+      operationId: listPublicProjects
+      tags: [public]
+      summary: List public projects
+      responses:
+        "200":
+          description: Public projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicProject"
+  /me:
+    get:
+      operationId: getCurrentUser
+      tags: [identity]
+      summary: Get the authenticated user's profile and roles
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /me/profile:
+    patch:
+      operationId: updateMyProfile
+      tags: [identity]
+      summary: Update the authenticated user's profile
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdateRequest"
+      responses:
+        "200":
+          description: Updated current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /me/registration:
+    get:
+      operationId: getMyRegistration
+      tags: [registration]
+      summary: Get the authenticated user's event registration
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Registration or an empty draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+    put:
+      operationId: updateMyRegistration
+      tags: [registration]
+      summary: Save or submit the authenticated user's event registration
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationUpdateRequest"
+      responses:
+        "200":
+          description: Updated registration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          description: Registration validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /dashboard:
+    get:
+      operationId: getParticipantDashboard
+      tags: [identity]
+      summary: Get the authenticated participant dashboard
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Participant dashboard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipantDashboard"
+  /notifications:
+    get:
+      operationId: getMyNotifications
+      tags: [notifications]
+      summary: List the authenticated user's event notifications
+      security:
+        - clerkSession: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Notifications for the authenticated user in the configured event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationsPage"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark one of the authenticated user's notifications as read
+      security:
+        - clerkSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "404":
+          description: Notification not found for this user and event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all of the authenticated user's notifications as read
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Number of notifications marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkAllNotificationsReadResult"
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: Get organizer overview counts
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Admin overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List local user profiles
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: User profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CurrentUser"
+        "403":
+          description: Admin role required
+  /admin/registrations:
+    get:
+      operationId: listAdminRegistrations
+      tags: [admin]
+      summary: List event registrations
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Event registrations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Registration"
+        "403":
+          description: Admin role required
+  /admin/registrations/{id}/status:
+    patch:
+      operationId: updateAdminRegistrationStatus
+      tags: [admin]
+      summary: Record an organizer registration decision
+      security:
+        - clerkSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationDecisionInput"
+      responses:
+        "200":
+          description: Updated registration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+  /admin/config:
+    get:
+      operationId: getAdminEventConfig
+      tags: [admin]
+      summary: Get editable event configuration
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Editable event configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminEventConfig"
+        "403":
+          description: Admin role required
+    patch:
+      operationId: updateAdminEventConfig
+      tags: [admin]
+      summary: Update event configuration
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminEventConfigUpdate"
+      responses:
+        "200":
+          description: Updated event configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminEventConfig"
+        "403":
+          description: Admin role required
+  /admin/audit-log:
+    get:
+      operationId: listAdminAuditLog
+      tags: [admin]
+      summary: List sensitive administrative changes
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLogEntry"
+        "403":
+          description: Admin role required
+  /admin/schedule:
+    get:
+      operationId: listAdminSchedule
+      tags: [event-operations]
+      summary: List organizer schedule items
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Event schedule items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminScheduleItem"
+    post:
+      operationId: createAdminScheduleItem
+      tags: [event-operations]
+      summary: Create a schedule item
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleItemInput"
+      responses:
+        "201":
+          description: Created schedule item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminScheduleItem"
+  /admin/schedule/{id}:
+    patch:
+      operationId: updateAdminScheduleItem
+      tags: [event-operations]
+      summary: Update a schedule item
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ScheduleItemId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleItemInput"
+      responses:
+        "200":
+          description: Updated schedule item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminScheduleItem"
+    delete:
+      operationId: deleteAdminScheduleItem
+      tags: [event-operations]
+      summary: Delete a schedule item
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ScheduleItemId"
+      responses:
+        "204":
+          description: Schedule item deleted
+  /admin/announcements:
+    get:
+      operationId: listAdminAnnouncements
+      tags: [event-operations]
+      summary: List organizer announcements
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Event announcements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAnnouncement"
+    post:
+      operationId: createAdminAnnouncement
+      tags: [event-operations]
+      summary: Create or schedule an announcement
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementInput"
+      responses:
+        "201":
+          description: Created announcement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnnouncement"
+  /admin/announcements/{id}:
+    patch:
+      operationId: updateAdminAnnouncement
+      tags: [event-operations]
+      summary: Update, publish, or archive an announcement
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/AnnouncementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementInput"
+      responses:
+        "200":
+          description: Updated announcement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnnouncement"
+  /admin/contributions:
+    get:
+      operationId: listAdminContributions
+      tags: [event-operations]
+      summary: List project contribution checkpoints
+      security:
+        - clerkSession: []
+      responses:
+        "200":
+          description: Contribution tracker records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminContribution"
+    post:
+      operationId: createAdminContribution
+      tags: [event-operations]
+      summary: Create a contribution checkpoint
+      security:
+        - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionInput"
+      responses:
+        "201":
+          description: Created contribution checkpoint
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminContribution"
+  /admin/contributions/{id}:
+    patch:
+      operationId: updateAdminContribution
+      tags: [event-operations]
+      summary: Update a contribution checkpoint
+      security:
+        - clerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/ContributionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionInput"
+      responses:
+        "200":
+          description: Updated contribution checkpoint
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminContribution"
+components:
+  parameters:
+    TeamId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    ProposalId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    JoinRequestId:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+    TeamTrack:
+      name: track
+      in: query
+      schema:
+        type: string
+    TeamChallenge:
+      name: challenge
+      in: query
+      schema:
+        type: string
+    TeamSkill:
+      name: skill
+      in: query
+      schema:
+        type: string
+    TeamSpaceAvailable:
+      name: spaceAvailable
+      in: query
+      schema:
+        type: boolean
+    TeamParticipationMode:
+      name: participationMode
+      in: query
+      schema:
+        type: string
+    TeamTimezone:
+      name: timezone
+      in: query
+      schema:
+        type: string
+    MentorRequestId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    MentorProfileId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    SubmissionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    JudgingAssignmentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    JudgeProfileId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    JudgingPlanId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    JudgingScoreId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    JudgingAwardId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    OnboardingItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+    ScheduleItemId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    AnnouncementId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    ContributionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  securitySchemes:
+    clerkSession:
+      type: apiKey
+      in: cookie
+      name: __session
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    SocialLink:
+      type: object
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+      required: [label, url]
+    EventBranding:
+      type: object
+      properties:
+        organizationName:
+          type: string
+        logoAssetUrl:
+          type: ["string", "null"]
+        faviconAssetUrl:
+          type: ["string", "null"]
+        typography:
+          type: object
+          properties:
+            sans:
+              type: string
+            mono:
+              type: string
+          required: [sans, mono]
+        approvedColors:
+          type: object
+          properties:
+            light:
+              type: object
+              additionalProperties:
+                type: string
+            dark:
+              type: object
+              additionalProperties:
+                type: string
+          required: [light, dark]
+        footerIdentity:
+          type: string
+        copyrightText:
+          type: string
+        legalText:
+          type: string
+        socialMetadata:
+          type: object
+          properties:
+            title:
+              type: string
+            description:
+              type: string
+            imageUrl:
+              type: ["string", "null"]
+          required: [title, description, imageUrl]
+        contactInformation:
+          type: ["string", "null"]
+      required:
+        [organizationName, logoAssetUrl, faviconAssetUrl, typography, approvedColors, footerIdentity, copyrightText, legalText, socialMetadata, contactInformation]
+    PublicEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        tagline:
+          type: string
+        brandMode:
+          type: string
+          enum: [independent, official]
+        independenceNotice:
+          type: string
+        branding:
+          $ref: "#/components/schemas/EventBranding"
+        state:
+          type: string
+          enum:
+            [DRAFT, CFP, REGISTRATION, TEAM_FORMATION, PRE_EVENT, LIVE, SUBMISSION, JUDGING, RESULTS, CONTRIBUTION, ARCHIVED]
+        startsAt:
+          type: ["string", "null"]
+          format: date-time
+        endsAt:
+          type: ["string", "null"]
+          format: date-time
+        timezone:
+          type: string
+        location:
+          type: ["string", "null"]
+        format:
+          type: ["string", "null"]
+        registrationOpen:
+          type: boolean
+        cfpOpen:
+          type: boolean
+        supportContact:
+          type: ["string", "null"]
+        socialLinks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialLink"
+      required:
+        [id, name, tagline, brandMode, independenceNotice, branding, state, timezone, registrationOpen, cfpOpen, socialLinks]
+    PublicTrack:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        challengeCount:
+          type: number
+      required: [id, slug, name, description, challengeCount]
+    PublicChallengeSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        shortProblem:
+          type: string
+        trackSlug:
+          type: string
+        trackName:
+          type: string
+        difficulty:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        technologies:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, ARCHIVED]
+        teamCount:
+          type: ["number", "null"]
+        featured:
+          type: boolean
+      required:
+        [id, slug, title, shortProblem, trackSlug, trackName, difficulty, skills, technologies, status, featured]
+    PublicChallenge:
+      allOf:
+        - $ref: "#/components/schemas/PublicChallengeSummary"
+        - type: object
+          properties:
+            mission:
+              type: string
+            financialServicesProblem:
+              type: string
+            technicalProblem:
+              type: string
+            whyItMatters:
+              type: string
+            ecosystemAlignment:
+              type: string
+            existingWork:
+              type: string
+            whatToBuild:
+              type: string
+            minimumOutcome:
+              type: string
+            stretchGoals:
+              type: array
+              items:
+                type: string
+            resources:
+              type: array
+              items:
+                $ref: "#/components/schemas/PublicResource"
+            starterRepositories:
+              type: array
+              items:
+                type: string
+            requiredSkills:
+              type: array
+              items:
+                type: string
+            expectedDeliverables:
+              type: array
+              items:
+                type: string
+            securityNotes:
+              type: string
+            privacyNotes:
+              type: string
+            evaluationCriteria:
+              type: array
+              items:
+                type: string
+            mentorStatus:
+              type: string
+            maintainerStatus:
+              type: string
+            submissionRequirements:
+              type: array
+              items:
+                type: string
+          required:
+            [mission, financialServicesProblem, technicalProblem, whyItMatters, ecosystemAlignment, existingWork, whatToBuild, minimumOutcome, stretchGoals, resources, starterRepositories, requiredSkills, expectedDeliverables, securityNotes, privacyNotes, evaluationCriteria, mentorStatus, maintainerStatus, submissionRequirements]
+    PublicResource:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        url:
+          type: string
+        category:
+          type: string
+        trackSlug:
+          type: ["string", "null"]
+        challengeSlug:
+          type: ["string", "null"]
+        type:
+          type: string
+        featured:
+          type: boolean
+      required: [id, title, description, url, category, type, featured]
+    PublicScheduleItem:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startsAt:
+          type: string
+        endsAt:
+          type: string
+        timezone:
+          type: string
+        location:
+          type: ["string", "null"]
+        room:
+          type: ["string", "null"]
+        type:
+          type: string
+        trackSlug:
+          type: ["string", "null"]
+        speaker:
+          type: ["string", "null"]
+        livestreamUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [SCHEDULED, DELAYED, MOVED, CANCELLED, COMPLETE]
+      required: [id, title, description, startsAt, endsAt, timezone, type, status]
+    PublicAnnouncement:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [GENERAL, IMPORTANT, URGENT]
+        title:
+          type: string
+        body:
+          type: string
+        publishAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [id, type, title, body, publishAt]
+    PublicTeam:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        trackSlug:
+          type: ["string", "null"]
+        trackName:
+          type: ["string", "null"]
+        challengeSlug:
+          type: ["string", "null"]
+        challengeTitle:
+          type: ["string", "null"]
+        memberCount:
+          type: number
+        maximumMembers:
+          type: number
+        skills:
+          type: array
+          items:
+            type: string
+        skillsAvailable:
+          type: array
+          items:
+            type: string
+        skillsNeeded:
+          type: array
+          items:
+            type: string
+        joinStatus:
+          type: string
+          enum: [OPEN, REQUEST_ONLY, CLOSED]
+        participationMode:
+          type: string
+        timezone:
+          type: string
+      required:
+        [id, name, slug, description, memberCount, maximumMembers, skills, skillsAvailable, skillsNeeded, joinStatus, participationMode, timezone]
+    PublicMentor:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        title:
+          type: string
+        organization:
+          type: string
+        bio:
+          type: string
+        expertise:
+          type: array
+          items:
+            type: string
+        finosTechnologies:
+          type: array
+          items:
+            type: string
+        availableTimes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilitySlot"
+        participationMode:
+          type: string
+        profileImageUrl:
+          type: ["string", "null"]
+        contactVisibility:
+          type: string
+      required:
+        [id, name, title, organization, bio, expertise, finosTechnologies, availableTimes, participationMode, contactVisibility]
+    PublicProject:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        teamName:
+          type: string
+        challengeSlug:
+          type: ["string", "null"]
+        challengeTitle:
+          type: ["string", "null"]
+        trackSlug:
+          type: ["string", "null"]
+        trackName:
+          type: ["string", "null"]
+        summary:
+          type: string
+        architecture:
+          type: string
+        repositoryUrl:
+          type: string
+        demoUrl:
+          type: ["string", "null"]
+        technologies:
+          type: array
+          items:
+            type: string
+        screenshots:
+          type: array
+          items:
+            type: string
+        award:
+          type: ["string", "null"]
+        resultStatus:
+          type: string
+        contributionState:
+          type: string
+        nextMilestone:
+          type: ["string", "null"]
+      required:
+        [id, title, teamName, challengeSlug, challengeTitle, trackSlug, trackName, summary, architecture, repositoryUrl, technologies, screenshots, award, resultStatus, contributionState]
+    PublicProjectDetail:
+      allOf:
+        - $ref: "#/components/schemas/PublicProject"
+        - type: object
+          properties:
+            documentationUrl:
+              type: ["string", "null"]
+            problemStatement:
+              type: string
+            contributionDisposition:
+              type: ["string", "null"]
+            nextMilestone:
+              type: ["string", "null"]
+          required: [documentationUrl, problemStatement, contributionDisposition, nextMilestone]
+    PublicResultEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        teamName:
+          type: string
+        trackName:
+          type: ["string", "null"]
+        award:
+          type: ["string", "null"]
+        repositoryUrl:
+          type: string
+        demoUrl:
+          type: ["string", "null"]
+        contributionState:
+          type: string
+      required: [id, title, teamName, trackName, award, repositoryUrl, contributionState]
+    PublicResultsSummary:
+      type: object
+      properties:
+        awardRecipients:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicResultEntry"
+        finalists:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicResultEntry"
+        validProjectCount:
+          type: number
+      required: [awardRecipients, finalists, validProjectCount]
+    LifecycleStep:
+      type: object
+      properties:
+        label:
+          type: string
+        description:
+          type: string
+      required: [label, description]
+    FaqItem:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+      required: [question, answer]
+    PublicHome:
+      type: object
+      properties:
+        event:
+          $ref: "#/components/schemas/PublicEvent"
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicTrack"
+        featuredChallenges:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicChallengeSummary"
+        featuredResources:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicResource"
+        ecosystemTechnologies:
+          type: array
+          items:
+            type: string
+        lifecycle:
+          type: array
+          items:
+            $ref: "#/components/schemas/LifecycleStep"
+        faqs:
+          type: array
+          items:
+            $ref: "#/components/schemas/FaqItem"
+        mode:
+          type: string
+          enum: [MARKETING, LIVE, RESULTS]
+        currentSession:
+          anyOf:
+            - $ref: "#/components/schemas/PublicScheduleItem"
+            - type: "null"
+        nextSession:
+          anyOf:
+            - $ref: "#/components/schemas/PublicScheduleItem"
+            - type: "null"
+        submissionDeadlineAt:
+          type: ["string", "null"]
+          format: date-time
+        announcements:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicAnnouncement"
+        results:
+          anyOf:
+            - $ref: "#/components/schemas/PublicResultsSummary"
+            - type: "null"
+      required:
+        [event, tracks, featuredChallenges, featuredResources, ecosystemTechnologies, lifecycle, faqs, mode, currentSession, nextSession, submissionDeadlineAt, announcements, results]
+    CurrentUser:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        githubUsername:
+          type: ["string", "null"]
+        organization:
+          type: ["string", "null"]
+        roleDescription:
+          type: ["string", "null"]
+        technicalSkills:
+          type: array
+          items:
+            type: string
+        domainSkills:
+          type: array
+          items:
+            type: string
+        finosFamiliarity:
+          type: ["string", "null"]
+        preferredTracks:
+          type: array
+          items:
+            type: string
+        participationMode:
+          type: ["string", "null"]
+        timezone:
+          type: string
+        teamStatus:
+          type: ["string", "null"]
+        roles:
+          type: array
+          items:
+            type: string
+        registrationStatus:
+          type: string
+      required:
+        [id, displayName, email, technicalSkills, domainSkills, preferredTracks, timezone, roles, registrationStatus]
+    ProfileUpdateRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+        organization:
+          type: ["string", "null"]
+        roleDescription:
+          type: ["string", "null"]
+        technicalSkills:
+          type: array
+          items:
+            type: string
+        domainSkills:
+          type: array
+          items:
+            type: string
+        finosFamiliarity:
+          type: ["string", "null"]
+        preferredTracks:
+          type: array
+          items:
+            type: string
+        participationMode:
+          type: ["string", "null"]
+        timezone:
+          type: string
+        teamStatus:
+          type: ["string", "null"]
+      required:
+        [displayName, technicalSkills, domainSkills, preferredTracks, timezone]
+    Registration:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, WAITLISTED, REJECTED, CANCELLED, CHECKED_IN]
+        name:
+          type: string
+        email:
+          type: string
+        organization:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+        githubUsername:
+          type: ["string", "null"]
+        skills:
+          type: array
+          items:
+            type: string
+        areasOfInterest:
+          type: array
+          items:
+            type: string
+        preferredTracks:
+          type: array
+          items:
+            type: string
+        teamStatus:
+          type: ["string", "null"]
+        attendanceMode:
+          type: ["string", "null"]
+        accessibilityNotes:
+          type: ["string", "null"]
+        policyVersion:
+          type: string
+        policiesAcceptedAt:
+          type: ["string", "null"]
+        policyAcknowledgements:
+          type: object
+          additionalProperties:
+            type: boolean
+        decisionAt:
+          type: ["string", "null"]
+          format: date-time
+        decisionByUserId:
+          type: ["string", "null"]
+        decisionReason:
+          type: ["string", "null"]
+        submittedAt:
+          type: ["string", "null"]
+        updatedAt:
+          type: string
+      required:
+        [id, status, name, email, skills, areasOfInterest, preferredTracks, policyVersion, policyAcknowledgements, updatedAt]
+    RegistrationUpdateRequest:
+      allOf:
+        - $ref: "#/components/schemas/Registration"
+        - type: object
+          properties:
+            status:
+              type: string
+          required: []
+    RegistrationDecisionInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [UNDER_REVIEW, APPROVED, WAITLISTED, REJECTED, CANCELLED, CHECKED_IN]
+        reason:
+          type: ["string", "null"]
+      required: [status]
+    ParticipantDashboard:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/CurrentUser"
+        registration:
+          $ref: "#/components/schemas/Registration"
+        event:
+          $ref: "#/components/schemas/PublicEvent"
+        team:
+          type: ["object", "null"]
+          additionalProperties: true
+        selectedChallenge:
+          type: ["object", "null"]
+          additionalProperties: true
+        nextScheduleItem:
+          type: ["object", "null"]
+          additionalProperties: true
+        submissionStatus:
+          type: string
+        mentorRequests:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        onboarding:
+          $ref: "#/components/schemas/OnboardingChecklist"
+        notifications:
+          type: array
+          items:
+             $ref: "#/components/schemas/Notification"
+        quickActions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+         [user, registration, event, submissionStatus, mentorRequests, onboarding, notifications, quickActions]
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        eventId:
+          type: string
+        type:
+          type: string
+          enum:
+            - REGISTRATION_SUBMITTED
+            - REGISTRATION_APPROVED
+            - REGISTRATION_WAITLISTED
+            - REGISTRATION_REJECTED
+            - TEAM_JOIN_REQUEST
+            - TEAM_JOIN_ACCEPTED
+            - CHALLENGE_PROPOSAL_SUBMITTED
+            - CHALLENGE_NEEDS_CHANGES
+            - CHALLENGE_APPROVED
+            - MENTOR_ASSIGNED
+            - MENTOR_REQUEST_UPDATED
+            - SUBMISSION_RECEIVED
+            - SUBMISSION_VALIDATION_ISSUE
+            - JUDGE_ASSIGNMENT
+            - JUDGING_REMINDER
+            - RESULTS_PUBLISHED
+            - CONTRIBUTION_CHECKPOINT
+            - SCHEDULE_UPDATED
+            - ANNOUNCEMENT_PUBLISHED
+        title:
+          type: string
+        message:
+          type: string
+        actionUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: ["string", "null"]
+          format: date-time
+        archivedAt:
+          type: ["string", "null"]
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties: true
+      required: [id, eventId, type, title, message, actionUrl, createdAt, readAt, archivedAt, metadata]
+    NotificationsPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        unreadCount:
+          type: number
+        nextOffset:
+          type: ["number", "null"]
+      required: [items, unreadCount, nextOffset]
+    MarkAllNotificationsReadResult:
+      type: object
+      properties:
+        updatedCount:
+          type: number
+      required: [updatedCount]
+    AdminOverview:
+      type: object
+      properties:
+        users:
+          type: number
+        registrations:
+          type: number
+        submittedRegistrations:
+          type: number
+        event:
+          $ref: "#/components/schemas/AdminEventConfig"
+      required: [users, registrations, submittedRegistrations, event]
+    AdminEventConfig:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        tagline:
+          type: string
+        startsAt:
+          type: ["string", "null"]
+        endsAt:
+          type: ["string", "null"]
+        timezone:
+          type: string
+        location:
+          type: ["string", "null"]
+        format:
+          type: ["string", "null"]
+        registrationOpen:
+          type: boolean
+        cfpOpen:
+          type: boolean
+        state:
+          type: string
+        brandMode:
+          type: string
+        independenceNotice:
+          type: string
+        branding:
+          $ref: "#/components/schemas/EventBranding"
+        supportContact:
+          type: ["string", "null"]
+        socialLinks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialLink"
+        defaultTeamMaxMembers:
+          type: number
+        minimumTeamMembers:
+          type: number
+      required:
+        [id, name, tagline, timezone, registrationOpen, cfpOpen, state, brandMode, independenceNotice, branding, socialLinks, defaultTeamMaxMembers, minimumTeamMembers]
+    AdminEventConfigUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        tagline:
+          type: string
+        startsAt:
+          type: ["string", "null"]
+        endsAt:
+          type: ["string", "null"]
+        timezone:
+          type: string
+        location:
+          type: ["string", "null"]
+        format:
+          type: ["string", "null"]
+        registrationOpen:
+          type: boolean
+        cfpOpen:
+          type: boolean
+        state:
+          type: string
+        brandMode:
+          type: string
+        independenceNotice:
+          type: string
+        branding:
+          $ref: "#/components/schemas/EventBranding"
+        supportContact:
+          type: ["string", "null"]
+        socialLinks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialLink"
+        defaultTeamMaxMembers:
+          type: number
+        minimumTeamMembers:
+          type: number
+      required:
+        [name, tagline, timezone, registrationOpen, cfpOpen, state, brandMode, independenceNotice, branding, socialLinks, defaultTeamMaxMembers, minimumTeamMembers]
+    ScheduleItemInput:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        location:
+          type: ["string", "null"]
+        room:
+          type: ["string", "null"]
+        type:
+          type: string
+        trackId:
+          type: ["string", "null"]
+        speaker:
+          type: ["string", "null"]
+        livestreamUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [SCHEDULED, DELAYED, MOVED, CANCELLED, COMPLETE]
+      required: [title, description, startsAt, endsAt, timezone, type, status]
+    AdminScheduleItem:
+      allOf:
+        - $ref: "#/components/schemas/ScheduleItemInput"
+        - type: object
+          properties:
+            id:
+              type: string
+            trackName:
+              type: ["string", "null"]
+          required: [id, trackName]
+    AnnouncementInput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [GENERAL, IMPORTANT, URGENT]
+        title:
+          type: string
+        body:
+          type: string
+        publishAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, ARCHIVED]
+      required: [type, title, body, publishAt, status]
+    AdminAnnouncement:
+      allOf:
+        - $ref: "#/components/schemas/AnnouncementInput"
+        - type: object
+          properties:
+            id:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+          required: [id, createdAt, updatedAt]
+    ContributionInput:
+      type: object
+      properties:
+        submissionId:
+          type: string
+        disposition:
+          type: string
+          enum: [PR_EXISTING_PROJECT, ISSUE_EXISTING_PROJECT, SPEC_CONTRIBUTION, TECHNICAL_INCUBATION, REFERENCE_IMPLEMENTATION, DOCUMENTATION, RESEARCH, ARCHIVED]
+        status:
+          type: string
+          enum: [NOT_STARTED, PLANNED, IN_PROGRESS, PR_OPEN, UNDER_REVIEW, MERGED, COMPLETED, ARCHIVED]
+        checkpointPeriod:
+          type: string
+          enum: [30_DAY, 60_DAY, 90_DAY]
+        owner:
+          type: string
+        targetProject:
+          type: string
+        githubIssueUrl:
+          type: ["string", "null"]
+        githubPrUrl:
+          type: ["string", "null"]
+        milestone:
+          type: string
+        notes:
+          type: string
+        checkpointDate:
+          type: ["string", "null"]
+          format: date
+      required: [submissionId, disposition, status, checkpointPeriod, owner, targetProject, milestone, notes]
+    AdminContribution:
+      allOf:
+        - $ref: "#/components/schemas/ContributionInput"
+        - type: object
+          properties:
+            id:
+              type: string
+            projectTitle:
+              type: string
+            teamName:
+              type: string
+            trackName:
+              type: ["string", "null"]
+            updatedAt:
+              type: string
+              format: date-time
+          required: [id, projectTitle, teamName, trackName, updatedAt]
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+        actorUserId:
+          type: string
+        changes:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+      required: [id, action, entityType, entityId, actorUserId, changes, createdAt]
+    TeamMember:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        displayName:
+          type: string
+        organization:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [CAPTAIN, MEMBER]
+        joinedAt:
+          type: string
+      required: [id, userId, displayName, role, joinedAt]
+    TeamJoinRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        teamId:
+          type: string
+        userId:
+          type: string
+        displayName:
+          type: string
+        message:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [PENDING, ACCEPTED, REJECTED, CANCELLED]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required: [id, teamId, userId, displayName, status, createdAt, updatedAt]
+    Team:
+      allOf:
+        - $ref: "#/components/schemas/PublicTeam"
+        - type: object
+          properties:
+            members:
+              type: array
+              items:
+                $ref: "#/components/schemas/TeamMember"
+            pendingRequests:
+              type: array
+              items:
+                $ref: "#/components/schemas/TeamJoinRequest"
+            myMembershipRole:
+              type: ["string", "null"]
+              enum: [CAPTAIN, MEMBER, null]
+            isCaptain:
+              type: boolean
+            isPublic:
+              type: boolean
+          required: [members, pendingRequests, myMembershipRole, isCaptain, isPublic]
+    TeamInput:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        trackId:
+          type: ["string", "null"]
+        challengeId:
+          type: ["string", "null"]
+        maximumMembers:
+          type: number
+        participationMode:
+          type: string
+        timezone:
+          type: string
+        skillsAvailable:
+          type: array
+          items:
+            type: string
+        skillsNeeded:
+          type: array
+          items:
+            type: string
+        joinStatus:
+          type: string
+          enum: [OPEN, REQUEST_ONLY, CLOSED]
+        isPublic:
+          type: boolean
+      required: [name, description, maximumMembers, participationMode, timezone, skillsAvailable, skillsNeeded, joinStatus, isPublic]
+    JoinTeamInput:
+      type: object
+      properties:
+        message:
+          type: ["string", "null"]
+    ReviewJoinRequestInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ACCEPTED, REJECTED]
+      required: [status]
+    TransferCaptainInput:
+      type: object
+      properties:
+        userId:
+          type: string
+      required: [userId]
+    Submission:
+      type: object
+      properties:
+        id:
+          type: string
+        eventId:
+          type: string
+        teamId:
+          type: string
+        teamName:
+          type: string
+        isPrimary:
+          type: boolean
+        status:
+          type: string
+          enum: [DRAFT, READY, SUBMITTED, VALIDATING, VALID, INVALID, LATE, WITHDRAWN, LOCKED]
+        projectTitle:
+          type: string
+        trackId:
+          type: ["string", "null"]
+        challengeId:
+          type: ["string", "null"]
+        problemStatement:
+          type: string
+        solutionSummary:
+          type: string
+        technicalArchitecture:
+          type: string
+        repositoryUrl:
+          type: string
+        demoUrl:
+          type: ["string", "null"]
+        documentationUrl:
+          type: ["string", "null"]
+        technologies:
+          type: array
+          items:
+            type: string
+        aiUsage:
+          type: string
+        preExistingComponents:
+          type: string
+        hackathonWork:
+          type: string
+        securityPrivacyConsiderations:
+          type: string
+        limitations:
+          type: string
+        contributionTarget:
+          type: string
+        finosIssuePrUrl:
+          type: ["string", "null"]
+        thirtyDayMilestone:
+          type: string
+        architectureDiagramUrl:
+          type: ["string", "null"]
+        screenshotUrls:
+          type: array
+          items:
+            type: string
+        validationSummary:
+          type: ["string", "null"]
+        validationChecks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubmissionValidationCheck"
+        deadlineAt:
+          type: ["string", "null"]
+          format: date-time
+        effectiveDeadlineAt:
+          type: ["string", "null"]
+          format: date-time
+        deadlineTimezone:
+          type: string
+        unlockedUntil:
+          type: ["string", "null"]
+          format: date-time
+        submittedAt:
+          type: ["string", "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        canEdit:
+          type: boolean
+        canSubmit:
+          type: boolean
+        late:
+          type: boolean
+      required: [id, eventId, teamId, teamName, isPrimary, status, projectTitle, trackId, challengeId, problemStatement, solutionSummary, technicalArchitecture, repositoryUrl, technologies, aiUsage, preExistingComponents, hackathonWork, securityPrivacyConsiderations, limitations, contributionTarget, thirtyDayMilestone, screenshotUrls, validationChecks, deadlineTimezone, updatedAt, canEdit, canSubmit, late]
+    SubmissionInput:
+      type: object
+      properties:
+        projectTitle:
+          type: string
+        trackId:
+          type: ["string", "null"]
+        challengeId:
+          type: ["string", "null"]
+        problemStatement:
+          type: string
+        solutionSummary:
+          type: string
+        technicalArchitecture:
+          type: string
+        repositoryUrl:
+          type: string
+        demoUrl:
+          type: ["string", "null"]
+        documentationUrl:
+          type: ["string", "null"]
+        technologies:
+          type: array
+          items:
+            type: string
+        aiUsage:
+          type: string
+        preExistingComponents:
+          type: string
+        hackathonWork:
+          type: string
+        securityPrivacyConsiderations:
+          type: string
+        limitations:
+          type: string
+        contributionTarget:
+          type: string
+        finosIssuePrUrl:
+          type: ["string", "null"]
+        thirtyDayMilestone:
+          type: string
+        architectureDiagramUrl:
+          type: ["string", "null"]
+        screenshotUrls:
+          type: array
+          items:
+            type: string
+      required: [projectTitle, problemStatement, solutionSummary, technicalArchitecture, repositoryUrl, technologies, aiUsage, preExistingComponents, hackathonWork, securityPrivacyConsiderations, limitations, contributionTarget, thirtyDayMilestone, screenshotUrls]
+    SubmissionValidationCheck:
+      type: object
+      properties:
+        id:
+          type: string
+        checkKey:
+          type: string
+        status:
+          type: string
+          enum: [PASS, FAIL, WARN, SKIPPED]
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        checkedAt:
+          type: string
+          format: date-time
+      required: [id, checkKey, status, message, details, checkedAt]
+    AdminSubmission:
+      allOf:
+        - $ref: "#/components/schemas/Submission"
+        - type: object
+          properties:
+            teamName:
+              type: string
+            memberNames:
+              type: array
+              items:
+                type: string
+          required: [teamName, memberNames]
+    SubmissionDeadline:
+      type: object
+      properties:
+        eventId:
+          type: string
+        deadlineAt:
+          type: ["string", "null"]
+          format: date-time
+        timezone:
+          type: string
+        lockAtDeadline:
+          type: boolean
+        markIncompleteLate:
+          type: boolean
+        allowLateSubmissions:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+      required: [eventId, deadlineAt, timezone, lockAtDeadline, markIncompleteLate, allowLateSubmissions, updatedAt]
+    SubmissionDeadlineInput:
+      type: object
+      properties:
+        deadlineAt:
+          type: ["string", "null"]
+          format: date-time
+        timezone:
+          type: string
+        lockAtDeadline:
+          type: boolean
+        markIncompleteLate:
+          type: boolean
+        allowLateSubmissions:
+          type: boolean
+      required: [deadlineAt, timezone, lockAtDeadline, markIncompleteLate, allowLateSubmissions]
+    UnlockSubmissionInput:
+      type: object
+      properties:
+        reason:
+          type: string
+      required: [reason]
+    SubmissionExtension:
+      type: object
+      properties:
+        id:
+          type: string
+        submissionId:
+          type: string
+        submissionProjectTitle:
+          type: string
+        teamName:
+          type: string
+        newDeadlineAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        grantedByUserId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, submissionId, submissionProjectTitle, teamName, newDeadlineAt, reason, grantedByUserId, createdAt]
+    SubmissionExtensionInput:
+      type: object
+      properties:
+        submissionId:
+          type: string
+        newDeadlineAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+      required: [submissionId, newDeadlineAt, reason]
+    AdminValidationFailure:
+      allOf:
+        - $ref: "#/components/schemas/SubmissionValidationCheck"
+        - type: object
+          properties:
+            submissionId:
+              type: string
+            projectTitle:
+              type: string
+            teamName:
+              type: string
+          required: [submissionId, projectTitle, teamName]
+    ChallengeProposal:
+      type: object
+      properties:
+        id:
+          type: string
+        ownerUserId:
+          type: string
+        ownerDisplayName:
+          type: string
+        trackId:
+          type: ["string", "null"]
+        title:
+          type: string
+        shortDescription:
+          type: string
+        businessProblem:
+          type: string
+        financialServicesRelevance:
+          type: string
+        technicalProblem:
+          type: string
+        finosTechnologies:
+          type: array
+          items:
+            type: string
+        desiredOutcome:
+          type: string
+        expectedOpenSourceArtifact:
+          type: string
+        recommendedTechnologies:
+          type: array
+          items:
+            type: string
+        publicSyntheticDatasets:
+          type: string
+        starterRepositories:
+          type: array
+          items:
+            type: string
+        relevantIssues:
+          type: string
+        maintainerContact:
+          type: string
+        mentorAvailability:
+          type: string
+        skillsRequired:
+          type: array
+          items:
+            type: string
+        difficulty:
+          type: string
+        securityConsiderations:
+          type: string
+        privacyConsiderations:
+          type: string
+        dependencies:
+          type: string
+        successCriteria:
+          type: array
+          items:
+            type: string
+        stretchGoals:
+          type: array
+          items:
+            type: string
+        continuationPathway:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, SUBMITTED, NEEDS_CHANGES, APPROVED, REJECTED, PUBLISHED]
+        readinessScores:
+          type: object
+          additionalProperties:
+            type: number
+        readinessScore:
+          type: ["number", "null"]
+        reviewerNotes:
+          type: ["string", "null"]
+        reviewedAt:
+          type: ["string", "null"]
+        submittedAt:
+          type: ["string", "null"]
+        updatedAt:
+          type: string
+      required: [id, ownerUserId, ownerDisplayName, title, shortDescription, businessProblem, financialServicesRelevance, technicalProblem, finosTechnologies, desiredOutcome, expectedOpenSourceArtifact, recommendedTechnologies, publicSyntheticDatasets, starterRepositories, relevantIssues, maintainerContact, mentorAvailability, skillsRequired, difficulty, securityConsiderations, privacyConsiderations, dependencies, successCriteria, stretchGoals, continuationPathway, status, readinessScores, readinessScore, reviewerNotes, reviewedAt, submittedAt, updatedAt]
+    ChallengeProposalInput:
+      type: object
+      properties:
+        trackId:
+          type: ["string", "null"]
+        title:
+          type: string
+        shortDescription:
+          type: string
+        businessProblem:
+          type: string
+        financialServicesRelevance:
+          type: string
+        technicalProblem:
+          type: string
+        finosTechnologies:
+          type: array
+          items:
+            type: string
+        desiredOutcome:
+          type: string
+        expectedOpenSourceArtifact:
+          type: string
+        recommendedTechnologies:
+          type: array
+          items:
+            type: string
+        publicSyntheticDatasets:
+          type: string
+        starterRepositories:
+          type: array
+          items:
+            type: string
+        relevantIssues:
+          type: string
+        maintainerContact:
+          type: string
+        mentorAvailability:
+          type: string
+        skillsRequired:
+          type: array
+          items:
+            type: string
+        difficulty:
+          type: string
+        securityConsiderations:
+          type: string
+        privacyConsiderations:
+          type: string
+        dependencies:
+          type: string
+        successCriteria:
+          type: array
+          items:
+            type: string
+        stretchGoals:
+          type: array
+          items:
+            type: string
+        continuationPathway:
+          type: string
+      required: [title, shortDescription, businessProblem, financialServicesRelevance, technicalProblem, finosTechnologies, desiredOutcome, expectedOpenSourceArtifact, recommendedTechnologies, publicSyntheticDatasets, starterRepositories, relevantIssues, maintainerContact, mentorAvailability, skillsRequired, difficulty, securityConsiderations, privacyConsiderations, dependencies, successCriteria, stretchGoals, continuationPathway]
+    AdminChallengeProposal:
+      allOf:
+        - $ref: "#/components/schemas/ChallengeProposal"
+        - type: object
+          properties:
+            ownerEmail:
+              type: string
+            trackName:
+              type: ["string", "null"]
+          required: [ownerEmail, trackName]
+    ChallengeProposalReviewInput:
+      type: object
+      properties:
+        scores:
+          type: object
+          additionalProperties:
+            type: number
+        reviewerNotes:
+          type: string
+        decision:
+          type: string
+          enum: [NEEDS_CHANGES, APPROVED, REJECTED]
+      required: [scores, reviewerNotes, decision]
+    PublishChallengeInput:
+      type: object
+      properties:
+        trackId:
+          type: string
+      required: [trackId]
+    MentorProfileInput:
+      type: object
+      properties:
+        userId:
+          type: string
+        name:
+          type: string
+        title:
+          type: string
+        organization:
+          type: string
+        bio:
+          type: string
+        expertise:
+          type: array
+          items:
+            type: string
+        finosTechnologies:
+          type: array
+          items:
+            type: string
+        availableTimes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilitySlot"
+        participationMode:
+          type: string
+        profileImageUrl:
+          type: ["string", "null"]
+        contactVisibility:
+          type: string
+          enum: [PUBLIC, PRIVATE]
+        canViewOpenQueue:
+          type: boolean
+        isPublished:
+          type: boolean
+      required: [name, title, organization, bio, expertise, finosTechnologies, availableTimes, participationMode, contactVisibility, canViewOpenQueue, isPublished]
+    AvailabilitySlot:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+      required: [label, value]
+    AdminMentor:
+      allOf:
+        - $ref: "#/components/schemas/PublicMentor"
+        - type: object
+          properties:
+            userId:
+              type: string
+            canViewOpenQueue:
+              type: boolean
+            isPublished:
+              type: boolean
+          required: [userId, canViewOpenQueue, isPublished]
+    MentorRequestInput:
+      type: object
+      properties:
+        teamId:
+          type: string
+        challengeId:
+          type: ["string", "null"]
+        category:
+          type: string
+        shortSummary:
+          type: string
+        detailedQuestion:
+          type: string
+        repositoryUrl:
+          type: ["string", "null"]
+        relevantIssueError:
+          type: ["string", "null"]
+        urgency:
+          type: string
+          enum: [LOW, NORMAL, HIGH, URGENT]
+      required: [teamId, category, shortSummary, detailedQuestion, urgency]
+    MentorRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        requesterUserId:
+          type: string
+        requesterName:
+          type: string
+        teamId:
+          type: string
+        teamName:
+          type: string
+        challengeId:
+          type: ["string", "null"]
+        challengeTitle:
+          type: ["string", "null"]
+        assignedMentorId:
+          type: ["string", "null"]
+        assignedMentorName:
+          type: ["string", "null"]
+        category:
+          type: string
+        shortSummary:
+          type: string
+        detailedQuestion:
+          type: string
+        repositoryUrl:
+          type: ["string", "null"]
+        relevantIssueError:
+          type: ["string", "null"]
+        urgency:
+          type: string
+          enum: [LOW, NORMAL, HIGH, URGENT]
+        status:
+          type: string
+          enum: [OPEN, ASSIGNED, IN_PROGRESS, RESOLVED, CANCELLED]
+        createdAt:
+          type: string
+        assignedAt:
+          type: ["string", "null"]
+        firstResponseAt:
+          type: ["string", "null"]
+        resolvedAt:
+          type: ["string", "null"]
+        updatedAt:
+          type: string
+      required: [id, requesterUserId, requesterName, teamId, teamName, category, shortSummary, detailedQuestion, urgency, status, createdAt, assignedAt, firstResponseAt, resolvedAt, updatedAt]
+    MentorAssignmentInput:
+      type: object
+      properties:
+        mentorId:
+          type: ["string", "null"]
+      required: [mentorId]
+    MentorStatusUpdateInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [OPEN, ASSIGNED, IN_PROGRESS, RESOLVED, CANCELLED]
+      required: [status]
+    MentorRequestParticipantUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [CANCELLED]
+      required: [status]
+    MentorDashboard:
+      type: object
+      properties:
+        profile:
+          $ref: "#/components/schemas/AdminMentor"
+        assignedRequests:
+          type: array
+          items:
+            $ref: "#/components/schemas/MentorRequest"
+        openRequests:
+          type: array
+          items:
+            $ref: "#/components/schemas/MentorRequest"
+        resolvedRequests:
+          type: array
+          items:
+            $ref: "#/components/schemas/MentorRequest"
+      required: [profile, assignedRequests, openRequests, resolvedRequests]
+    OnboardingChecklistItem:
+      type: object
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        href:
+          type: ["string", "null"]
+        sortOrder:
+          type: number
+        required:
+          type: boolean
+        active:
+          type: boolean
+        completed:
+          type: boolean
+      required: [id, key, label, description, href, sortOrder, required, active, completed]
+    OnboardingChecklist:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingChecklistItem"
+        completedCount:
+          type: number
+        totalCount:
+          type: number
+        completionPercentage:
+          type: number
+      required: [items, completedCount, totalCount, completionPercentage]
+    OnboardingItemUpdate:
+      type: object
+      properties:
+        completed:
+          type: boolean
+      required: [completed]
+    OnboardingItemInput:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        href:
+          type: ["string", "null"]
+        sortOrder:
+          type: number
+        required:
+          type: boolean
+        active:
+          type: boolean
+      required: [key, label, description, sortOrder, required, active]
+    ResourceInput:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        url:
+          type: string
+        category:
+          type: string
+        trackId:
+          type: ["string", "null"]
+        challengeId:
+          type: ["string", "null"]
+        type:
+          type: string
+        featured:
+          type: boolean
+        sortOrder:
+          type: number
+        isPublished:
+          type: boolean
+      required: [title, description, url, category, type, featured, sortOrder, isPublished]
+    ResourceArchiveInput:
+      type: object
+      properties:
+        archived:
+          type: boolean
+      required: [archived]
+    AdminResource:
+      allOf:
+        - $ref: "#/components/schemas/PublicResource"
+        - type: object
+          properties:
+            trackId:
+              type: ["string", "null"]
+            challengeId:
+              type: ["string", "null"]
+            sortOrder:
+              type: number
+            isPublished:
+              type: boolean
+            archivedAt:
+              type: ["string", "null"]
+          required: [trackId, challengeId, sortOrder, isPublished, archivedAt]
+    RubricCriterion:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        maximum:
+          type: number
+        score:
+          type: number
+        note:
+          type: string
+      required: [key, label, maximum, score, note]
+    JudgeProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        name:
+          type: string
+        organization:
+          type: string
+        title:
+          type: string
+        expertise:
+          type: array
+          items:
+            type: string
+        tracks:
+          type: array
+          items:
+            type: string
+        conflictOrganizations:
+          type: array
+          items:
+            type: string
+        conflictTeamsProjects:
+          type: array
+          items:
+            type: string
+        availability:
+          type: string
+        conflictDeclared:
+          type: boolean
+        conflictDeclaredAt:
+          type: ["string", "null"]
+        active:
+          type: boolean
+      required: [id, userId, name, organization, title, expertise, tracks, conflictOrganizations, conflictTeamsProjects, availability, conflictDeclared, active]
+    JudgeProfileInput:
+      type: object
+      properties:
+        name:
+          type: string
+        organization:
+          type: string
+        title:
+          type: string
+        expertise:
+          type: array
+          items:
+            type: string
+        tracks:
+          type: array
+          items:
+            type: string
+        conflictOrganizations:
+          type: array
+          items:
+            type: string
+        conflictTeamsProjects:
+          type: array
+          items:
+            type: string
+        availability:
+          type: string
+        conflictDeclared:
+          type: boolean
+        active:
+          type: boolean
+      required: [name, organization, title, expertise, tracks, conflictOrganizations, conflictTeamsProjects, availability, conflictDeclared, active]
+    AdminJudgeInput:
+      allOf:
+        - $ref: "#/components/schemas/JudgeProfileInput"
+        - type: object
+          properties:
+            userId:
+              type: string
+          required: [userId]
+    JudgingConfig:
+      type: object
+      properties:
+        eventId:
+          type: string
+        judgesPerSubmission:
+          type: number
+        outlierThreshold:
+          type: number
+        updatedAt:
+          type: string
+      required: [eventId, judgesPerSubmission, outlierThreshold, updatedAt]
+    JudgingConfigInput:
+      type: object
+      properties:
+        judgesPerSubmission:
+          type: number
+        outlierThreshold:
+          type: number
+      required: [judgesPerSubmission, outlierThreshold]
+    AssignmentSuggestion:
+      type: object
+      properties:
+        id:
+          type: string
+        submissionId:
+          type: string
+        projectTitle:
+          type: string
+        teamName:
+          type: string
+        judgeProfileId:
+          type: string
+        judgeName:
+          type: string
+        status:
+          type: string
+        matchScore:
+          type: number
+        matchReasons:
+          type: array
+          items:
+            type: string
+        conflictReason:
+          type: ["string", "null"]
+        scoreStatus:
+          type: string
+      required: [id, submissionId, projectTitle, teamName, judgeProfileId, judgeName, status, matchScore, matchReasons, conflictReason, scoreStatus]
+    AssignmentPlan:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        targetJudgesPerSubmission:
+          type: number
+        generatedAt:
+          type: string
+        reviewedAt:
+          type: ["string", "null"]
+        publishedAt:
+          type: ["string", "null"]
+        notes:
+          type: string
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssignmentSuggestion"
+        workload:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkloadItem"
+        coverage:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoverageItem"
+        excludedCount:
+          type: number
+        projectCount:
+          type: number
+      required: [id, status, targetJudgesPerSubmission, generatedAt, reviewedAt, publishedAt, notes, assignments, workload, coverage, excludedCount, projectCount]
+    GenerateAssignmentsInput:
+      type: object
+      properties:
+        targetJudgesPerSubmission:
+          type: number
+        notes:
+          type: string
+    CreateJudgingAssignmentInput:
+      type: object
+      properties:
+        planId:
+          type: string
+        submissionId:
+          type: string
+        judgeProfileId:
+          type: string
+        overrideConflict:
+          type: boolean
+        overrideReason:
+          type: ["string", "null"]
+      required: [planId, submissionId, judgeProfileId, overrideConflict]
+    WorkloadItem:
+      type: object
+      properties:
+        judgeProfileId:
+          type: string
+        judgeName:
+          type: string
+        assignments:
+          type: number
+      required: [judgeProfileId, judgeName, assignments]
+    CoverageItem:
+      type: object
+      properties:
+        submissionId:
+          type: string
+        projectTitle:
+          type: string
+        assigned:
+          type: number
+        target:
+          type: number
+      required: [submissionId, projectTitle, assigned, target]
+    ConflictDeclarationInput:
+      type: object
+      properties:
+        reason:
+          type: string
+      required: [reason]
+    JudgeScore:
+      type: object
+      properties:
+        id:
+          type: string
+        assignmentId:
+          type: string
+        status:
+          type: string
+        criteria:
+          type: array
+          items:
+            $ref: "#/components/schemas/RubricCriterion"
+        total:
+          type: number
+        overallComments:
+          type: string
+        submittedAt:
+          type: ["string", "null"]
+        lockedAt:
+          type: ["string", "null"]
+        updatedAt:
+          type: string
+      required: [id, assignmentId, status, criteria, total, overallComments, submittedAt, lockedAt, updatedAt]
+    JudgeScoreInput:
+      type: object
+      properties:
+        criteria:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreCriterionInput"
+        overallComments:
+          type: string
+      required: [criteria, overallComments]
+    ScoreCriterionInput:
+      type: object
+      properties:
+        criterionKey:
+          type: string
+        score:
+          type: number
+        note:
+          type: string
+      required: [criterionKey, score, note]
+    JudgeAssignment:
+      type: object
+      properties:
+        id:
+          type: string
+        submissionId:
+          type: string
+        projectTitle:
+          type: string
+        teamName:
+          type: string
+        problemStatement:
+          type: string
+        solutionSummary:
+          type: string
+        technicalArchitecture:
+          type: string
+        repositoryUrl:
+          type: string
+        demoUrl:
+          type: ["string", "null"]
+        documentationUrl:
+          type: ["string", "null"]
+        technologies:
+          type: array
+          items:
+            type: string
+        contributionTarget:
+          type: string
+        score:
+          anyOf:
+            - $ref: "#/components/schemas/JudgeScore"
+            - type: "null"
+        status:
+          type: string
+        canScore:
+          type: boolean
+      required: [id, submissionId, projectTitle, teamName, problemStatement, solutionSummary, technicalArchitecture, repositoryUrl, technologies, contributionTarget, score, status, canScore]
+    JudgeDashboard:
+      type: object
+      properties:
+        profile:
+          $ref: "#/components/schemas/JudgeProfile"
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssignmentSuggestion"
+        completed:
+          type: number
+        remaining:
+          type: number
+      required: [profile, assignments, completed, remaining]
+    JudgingProgress:
+      type: object
+      properties:
+        projectCount:
+          type: number
+        assignmentCount:
+          type: number
+        submittedScoreCount:
+          type: number
+        remainingScoreCount:
+          type: number
+        conflictedAssignmentCount:
+          type: number
+        targetJudgesPerSubmission:
+          type: number
+      required: [projectCount, assignmentCount, submittedScoreCount, remainingScoreCount, conflictedAssignmentCount, targetJudgesPerSubmission]
+    ScoreAnalysis:
+      type: object
+      properties:
+        submissionId:
+          type: string
+        projectTitle:
+          type: string
+        teamName:
+          type: string
+        scoreCount:
+          type: number
+        total:
+          type: object
+          additionalProperties: true
+        criteria:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        outlierFlag:
+          type: boolean
+        outlierExplanation:
+          type: string
+      required: [submissionId, projectTitle, teamName, scoreCount, total, criteria, outlierFlag, outlierExplanation]
+    ReopenScoreInput:
+      type: object
+      properties:
+        reason:
+          type: string
+      required: [reason]
+    FinalistReview:
+      type: object
+      properties:
+        id:
+          type: string
+        submissionId:
+          type: string
+        projectTitle:
+          type: string
+        teamName:
+          type: string
+        trackName:
+          type: ["string", "null"]
+        status:
+          type: string
+        submissionValid:
+          type: boolean
+        repositoryAccessible:
+          type: boolean
+        eligibilityChecked:
+          type: boolean
+        conflictsResolved:
+          type: boolean
+        scoringComplete:
+          type: boolean
+        manualReviewComplete:
+          type: boolean
+        reviewerNotes:
+          type: string
+        checklistComplete:
+          type: boolean
+      required: [id, submissionId, projectTitle, teamName, trackName, status, submissionValid, repositoryAccessible, eligibilityChecked, conflictsResolved, scoringComplete, manualReviewComplete, reviewerNotes, checklistComplete]
+    FinalistReviewInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ELIGIBLE, UNDER_REVIEW, FINALIST, WINNER, NOT_SELECTED]
+        submissionValid:
+          type: boolean
+        repositoryAccessible:
+          type: boolean
+        eligibilityChecked:
+          type: boolean
+        conflictsResolved:
+          type: boolean
+        scoringComplete:
+          type: boolean
+        manualReviewComplete:
+          type: boolean
+        reviewerNotes:
+          type: string
+      required: [status, submissionValid, repositoryAccessible, eligibilityChecked, conflictsResolved, scoringComplete, manualReviewComplete, reviewerNotes]
+    JudgingAward:
+      type: object
+      properties:
+        id:
+          type: string
+        trackId:
+          type: string
+        trackName:
+          type: string
+        submissionId:
+          type: string
+        projectTitle:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+        confirmedAt:
+          type: ["string", "null"]
+      required: [id, trackId, trackName, submissionId, projectTitle, label, status, confirmedAt]
+    JudgingAwardInput:
+      type: object
+      properties:
+        trackId:
+          type: string
+        submissionId:
+          type: string
+        label:
+          type: string
+      required: [trackId, submissionId, label]
+
