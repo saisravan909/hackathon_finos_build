@@ -18,7 +18,7 @@ This repository contains the web interface, API, shared packages, database schem
 ## Requirements
 
 * Node 24 or newer
-* pnpm 10 or newer
+* pnpm 10.26.1
 * PostgreSQL for the API and event data
 * A Clerk development instance for sign in and protected features
 * Resend credentials only when you want to send real email

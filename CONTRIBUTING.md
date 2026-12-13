@@ -12,7 +12,7 @@ Thanks for helping improve the project. For a substantial change, open a GitHub 
 
 ## Before opening a pull request
 
-Use Node 24 or newer and pnpm 10 or newer. From the repository root, install dependencies and run:
+Use Node 24 or newer and pnpm 10.26.1. From the repository root, install dependencies and run:
 
 ~~~sh
 pnpm run test:release
